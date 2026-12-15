@@ -1,11 +1,11 @@
 # Thành viên và phân công · Day 28 Track 3
 
-- Tên nhóm:
-- Mã nhóm (ghi giống hệt trong `TEAM.txt`):
+- Tên nhóm: Thu Hằng (làm cá nhân, một người đảm nhận cả 5 vai)
+- Mã nhóm (ghi giống hệt trong `TEAM.txt`): NHOMTHUHANG
 
 | Họ và tên | MSHV | Vai | Phần việc |
 | --- | --- | --- | --- |
-| | | | |
+| Đỗ Thị Thu Hằng | 2A202603840 | P1, P2, P3, P4, P5 | Toàn bộ: `starter/*.py` (CP1–CP5), sửa B1–B5 và ca biên trong `product/`, ST2, hồ sơ `submission/` |
 
 | Mã | Vai | Dẫn chặng | Việc chính |
 | --- | --- | --- | --- |
