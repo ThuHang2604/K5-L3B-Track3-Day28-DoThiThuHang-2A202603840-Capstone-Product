@@ -39,4 +39,4 @@ python run.py all
 ## Video dự phòng
 
 <!-- Link video quay nhịp 2 và nhịp 3 (Drive/YouTube không công khai...). -->
-Video ≤ 6 phút quay màn hình nhịp 2 (`C-029`) và nhịp 3 (`C-020` v0 rồi bản cuối). Link (Drive, chế độ ai có link mới xem được): CHƯA CÓ — Thu Hằng quay rồi dán link vào dòng này.
+Video ≤ 6 phút quay màn hình nhịp 2 (`C-029`) và nhịp 3 (`C-020` v0 rồi bản cuối). Link (Drive, ai có link đều xem được): https://drive.google.com/file/d/1c3Jf0qlOFZcPuTjzoi0h0xQ7th5Qtrwm/view?usp=sharing
