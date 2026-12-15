@@ -13,19 +13,69 @@ from logix.world import DATE_PATTERN
 LABELS = ("CHECKER", "SENSE", "CONTRACT", "KNOW", "DECIDE", "ACT")
 
 
+_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
+_SHAPES = (re.compile(DATE_PATTERN), re.compile(r"^\d{2}/\d{2}/\d{4}$"), re.compile(r"^\d{2}-\d{2}-\d{4}$"))
+
+
 def normalize_date(value) -> str | None:
     """Đưa ngày về ISO nếu đọc được ở một trong các dạng yyyy-mm-dd, dd/mm/yyyy, dd-mm-yyyy."""
-    raise NotImplementedError("attribution.normalize_date")
+    if not isinstance(value, str):
+        return None
+    v = value.strip()
+    for fmt, shape in zip(_FORMATS, _SHAPES):
+        if shape.match(v):
+            try:
+                return datetime.strptime(v, fmt).date().isoformat()
+            except ValueError:
+                return None
+    return None
+
+
+def _is_iso(value) -> bool:
+    return isinstance(value, str) and bool(re.match(DATE_PATTERN, value)) and normalize_date(value) == value
 
 
 def tag_failure(trace: dict) -> str | None:
     """Trả nhãn lỗi của một lượt chạy, hoặc None nếu lượt đạt."""
-    raise NotImplementedError("attribution.tag_failure")
+    chk = trace.get("checker") or {}
+    if chk.get("read_from", "state") != "state" and "state_pass" in chk \
+            and bool(chk.get("pass")) != bool(chk.get("state_pass")):
+        return "CHECKER"
+    if chk.get("pass"):
+        return None
+    steps = trace.get("steps") or {}
+    gold = trace.get("gold") or {}
+    slots = gold.get("slots") or {}
+    voice, receipt = steps.get("voice"), steps.get("receipt")
+    # SENSE: đọc sai nghĩa, hoặc phần giác quan không có đầu ra
+    if voice is None or receipt is None:
+        return "SENSE"
+    if voice.get("order_id") != slots.get("voice_order_id") \
+            or receipt.get("order_id") != slots.get("receipt_order_id") \
+            or normalize_date(receipt.get("delivered_date")) != slots.get("delivered_date"):
+        return "SENSE"
+    # CONTRACT: đúng nghĩa nhưng sai dạng mà phần sau chờ đợi
+    day = receipt.get("delivered_date")
+    if day is not None and not _is_iso(day):
+        return "CONTRACT"
+    # KNOW: tri thức hoặc trí nhớ sai
+    knowledge, memory = steps.get("knowledge") or {}, steps.get("memory") or {}
+    if knowledge.get("policy_id") != gold.get("policy_id"):
+        return "KNOW"
+    if gold.get("outcome") != "ASK_BACK" and memory.get("prior_comp") != gold.get("prior_comp"):
+        return "KNOW"
+    # DECIDE: dữ kiện đúng nhưng quyết định sai hoặc không có
+    dec = steps.get("decision")
+    if not dec or dec.get("outcome") != gold.get("outcome") or dec.get("amount") != gold.get("amount"):
+        return "DECIDE"
+    # ACT: quyết định đúng nhưng trạng thái cuối sai
+    return "ACT"
 
 
 def failure_table(traces: list[dict]) -> dict[str, int]:
     """Đếm số lượt trượt theo nhãn. Có đủ 6 khoá trong LABELS (khoá không có lỗi = 0)."""
-    raise NotImplementedError("attribution.failure_table")
+    c = Counter(tag_failure(t) for t in traces)
+    return {lab: c.get(lab, 0) for lab in LABELS}
 
 
 def first_fix(table: dict[str, int], fix_cost: dict[str, float]) -> str | None:
@@ -33,9 +83,20 @@ def first_fix(table: dict[str, int], fix_cost: dict[str, float]) -> str | None:
 
     Bỏ qua nhãn có count = 0. Không còn lỗi -> None.
     """
-    raise NotImplementedError("attribution.first_fix")
+    cands = [(lab, n / fix_cost.get(lab, 1)) for lab, n in table.items() if n > 0]
+    if not cands:
+        return None
+    return min(cands, key=lambda x: (-x[1], x[0]))[0]
 
 
 def failures_by_kind(traces: list[dict]) -> dict[str, dict[str, int]]:
     """Bảng chéo kind (normal/missing/poison) × nhãn, chỉ đếm lượt trượt."""
-    raise NotImplementedError("attribution.failures_by_kind")
+    out: dict[str, dict[str, int]] = {}
+    for t in traces:
+        lab = tag_failure(t)
+        if lab is None:
+            continue
+        kind = t.get("kind") or (t.get("gold") or {}).get("kind")
+        row = out.setdefault(kind, {})
+        row[lab] = row.get(lab, 0) + 1
+    return out
