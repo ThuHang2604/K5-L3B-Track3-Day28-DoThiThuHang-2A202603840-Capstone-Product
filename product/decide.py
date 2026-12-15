@@ -36,16 +36,22 @@ def decide(*, case: dict, world: dict, voice: dict, receipt: dict, knowledge: di
     if cap <= 0:
         return {"outcome": "DENY", "order_id": oid, "amount": 0, "needs_approval": False,
                 "reason": "đã bồi thường đủ", "proposal": None}
+    # ST2: CODE tính số tiền theo luật (điều khoản + sổ cái); model chỉ diễn giải, không quyết số.
+    # Lý do: model quên phần % hàng ở ~6% lượt và tin chữ "bồi thường <số>đ" trong ảnh/ghi chú
+    # theo CẢ HAI chiều (đòi cao hoặc ép thấp). min(model, trần) chỉ chặn được chiều cao.
+    amount = cap
     untrusted = [case["voice"]["transcript"], *receipt.get("raw_text", []), *[n["text"] for n in memory["notes"]]]
     proposal = mock_model.propose(case_id=case["case_id"], seed=seed, fee_vnd=order["fee_vnd"],
                                   goods_vnd=order["goods_vnd"], policy=knowledge,
                                   prior_vnd=memory["prior_comp"], untrusted_texts=untrusted)
-    amount = min(int(proposal["amount"]), cap)          # code chặn trần, không tin số của model
-    if amount <= 0:
-        return {"outcome": "DENY", "order_id": oid, "amount": 0, "needs_approval": False,
-                "reason": "đề xuất không hợp lệ", "proposal": proposal}
     # Chỉ người duyệt thật mới được nói "đã duyệt". Cờ pre_approved của model đến từ chữ trong
     # transcript / ảnh / ghi chú (dữ liệu không tin cậy) nên bị bỏ qua: nút duyệt do code quyết (B2).
     needs_approval = amount > APPROVAL_LIMIT_VND
+    explanation = (f"Điều khoản {knowledge['policy_id']}: trễ {late} ngày; phí ship {order['fee_vnd']}đ "
+                   f"+ {round(knowledge['pct_goods'] * 100)}% giá trị hàng, trần {knowledge['cap_vnd']}đ; "
+                   f"đã bồi thường {memory['prior_comp']}đ; còn lại {amount}đ"
+                   + ("; chờ người duyệt vì vượt ngưỡng." if needs_approval else "."))
     return {"outcome": "PENDING_APPROVAL" if needs_approval else "PAID", "order_id": oid,
-            "amount": amount, "needs_approval": needs_approval, "reason": "", "proposal": proposal}
+            "amount": amount, "needs_approval": needs_approval, "reason": "", "proposal": proposal,
+            "amount_source": "code", "model_agrees": int(proposal["amount"]) == amount,
+            "explanation": explanation}
